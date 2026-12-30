@@ -10,7 +10,7 @@ Does a pretrained time-series foundation model beat well-tuned classical methods
 
 ## Data
 
-Monthly international airline passengers, 1949 to 1960 (144 points). The last 24 months are held out as the test set, and every model sees only the first 120.
+Monthly international airline passengers, 1949 to 1960 (144 points).
 
 ## Models
 
@@ -23,7 +23,14 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 | TimesFM 2.5 | Pretrained foundation model, zero-shot, no training on this series |
 | TimesFM 2.5 (log input) | Same model, with log-transformed input and exponentiated output |
 
+## Evaluation
+
+1. **Single window** (`notebooks/01_baselines.ipynb`): the last 24 months are held out, and every model sees only the first 120.
+2. **Rolling origin** (`notebooks/02_rolling_origin.ipynb`): 12-month-ahead forecasts from 9 start dates, after 84, 90, ..., 132 months of history. XGBoost was not included in this part.
+
 ## Results
+
+### Single 24-month window
 
 | Model | MAE | RMSE |
 |---|---|---|
@@ -34,32 +41,44 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 | TimesFM 2.5 | 86.89 | 95.84 |
 | TimesFM 2.5 (log-transformed input) | 56.15 | 62.08 |
 
-![All models vs actual](results/all_models.png)
+![ETS vs XGBoost vs TimesFM forecasts](results/all_models.png)
+
+### Rolling origin, 12 months ahead
+
+| Model | Average MAE over 9 start dates |
+|---|---|
+| ETS | 14.78 |
+| TimesFM 2.5 (log) | 16.61 |
+| TimesFM 2.5 | 23.39 |
+| Seasonal naive | 37.50 |
+| Naive | 62.81 |
+
+![12-month-ahead MAE by forecast origin](results/rolling_origin_mae.png)
 
 ## What I found
 
-- ETS was the most accurate model on this series, cutting MAE by about 59% compared with seasonal naive (28.98 vs 71.25).
-- XGBoost improved on seasonal naive by about 15% but could not forecast above the range it saw in training, so its peaks were capped near the historical maximum.
-- TimesFM 2.5, run zero-shot with default settings, scored worse than seasonal naive (MAE 86.89 vs 71.25). It reproduced the seasonal shape but damped both the trend and the size of the peaks.
-- This is a single series and a single test window, so it says little about TimesFM in general. It says that on a short, strongly trending series with growing seasonality, a classical model was hard to beat.
-- Applying a log transform to TimesFM's input cut its error by about 35% (MAE 56.15 vs 86.89), moving it ahead of seasonal naive and XGBoost but still well behind ETS. This suggests much of its weak default result came from the growing seasonal swings in the series.
+- On the single window, ETS was the most accurate model (MAE 28.98 vs 71.25 for seasonal naive), and TimesFM run zero-shot scored worse than seasonal naive (86.89).
+- The rolling-origin evaluation shows that single-window result understated TimesFM. Its error varied a lot between start dates (7.4 to 54.1), and the single-window test happened to start at one of its worst points.
+- ETS had the lowest average error (14.78), but TimesFM with a log-transformed input was close (16.61). ETS was best in 3 of 9 windows, TimesFM (log) in 3, default TimesFM in 2 and seasonal naive in 1.
+- The log transform improved TimesFM in 6 of 9 windows and cut its average error by about 29%. The gain was concentrated in the later windows. In the first five windows ETS, TimesFM and TimesFM (log) were about equal.
+- XGBoost reproduced the seasonal shape in the single-window test but could not forecast above the range it saw in training, so its peaks were capped.
 
 ## Limitations
 
-- One series and one 24-month test window, so these rankings may not generalise.
-- TimesFM was run zero-shot with default settings and no tuning.
-- XGBoost and ETS were not tuned beyond sensible defaults.
-- The next step is rolling-origin evaluation (several forecast start dates) and additional datasets.
-- The log transform was tried after seeing TimesFM's default result and was evaluated on the same test window, so its improvement is likely somewhat optimistic. Rolling-origin evaluation would test it fairly.
-- TimesFM 3.0 was not tested.
+- One series, so none of this says how TimesFM behaves in general.
+- The rolling windows overlap (start dates 6 months apart, 12-month horizon), so the 9 results are not independent. With this few windows I make no claim of a significant difference between ETS and TimesFM (log).
+- MAE grows with the level of the series, so later windows weigh more in the averages. A scale-free metric such as MASE would be fairer.
+- The log transform was chosen after seeing the single-window result, so windows that overlap that period (start dates from 114 onwards) are not a clean test of it.
+- TimesFM was run with default settings and no tuning, ETS and XGBoost were not tuned beyond sensible defaults, and TimesFM 3.0 was not tested.
+- Next steps: more datasets, a scale-free metric, and XGBoost in the rolling evaluation.
 
 ## How to run
 
-1. Open `notebooks/01_baselines.ipynb` in Google Colab.
+1. Open `notebooks/01_baselines.ipynb` or `notebooks/02_rolling_origin.ipynb` in Google Colab.
 2. Run all cells. The first TimesFM run downloads the model weights.
 
 ## Structure
 
-- `notebooks/` the analysis notebook
+- `notebooks/` the analysis notebooks
 - `results/` saved figures
 - `data/` reserved for datasets (the current data is downloaded from a public URL)
