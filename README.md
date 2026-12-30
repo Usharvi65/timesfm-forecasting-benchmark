@@ -21,6 +21,7 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 | ETS (Holt-Winters) | Additive trend, multiplicative seasonality |
 | XGBoost | 12 lag features plus month, forecasting one step at a time |
 | TimesFM 2.5 | Pretrained foundation model, zero-shot, no training on this series |
+| TimesFM 2.5 (log input) | Same model, with log-transformed input and exponentiated output |
 
 ## Results
 
@@ -31,6 +32,7 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 | ETS (Holt-Winters) | 28.98 | 32.49 |
 | XGBoost | 60.42 | 69.51 |
 | TimesFM 2.5 | 86.89 | 95.84 |
+| TimesFM 2.5 (log-transformed input) | 56.15 | 62.08 |
 
 ![All models vs actual](results/all_models.png)
 
@@ -40,6 +42,7 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 - XGBoost improved on seasonal naive by about 15% but could not forecast above the range it saw in training, so its peaks were capped near the historical maximum.
 - TimesFM 2.5, run zero-shot with default settings, scored worse than seasonal naive (MAE 86.89 vs 71.25). It reproduced the seasonal shape but damped both the trend and the size of the peaks.
 - This is a single series and a single test window, so it says little about TimesFM in general. It says that on a short, strongly trending series with growing seasonality, a classical model was hard to beat.
+- Applying a log transform to TimesFM's input cut its error by about 35% (MAE 56.15 vs 86.89), moving it ahead of seasonal naive and XGBoost but still well behind ETS. This suggests much of its weak default result came from the growing seasonal swings in the series.
 
 ## Limitations
 
@@ -47,6 +50,8 @@ Monthly international airline passengers, 1949 to 1960 (144 points). The last 24
 - TimesFM was run zero-shot with default settings and no tuning.
 - XGBoost and ETS were not tuned beyond sensible defaults.
 - The next step is rolling-origin evaluation (several forecast start dates) and additional datasets.
+- The log transform was tried after seeing TimesFM's default result and was evaluated on the same test window, so its improvement is likely somewhat optimistic. Rolling-origin evaluation would test it fairly.
+- TimesFM 3.0 was not tested.
 
 ## How to run
 
